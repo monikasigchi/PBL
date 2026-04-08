@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PARKO - Smart Parking System</title>
+  <style>
+    /* --- CSS Variables & Reset --- */
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg-color: #f8fafc;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --available: #22c55e;
+      --occupied: #ef4444;
+      --reserved: #eab308;
+      --white: #ffffff;
+      --border: #e2e8f0;
+    }
+    
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background-color: var(--bg-color); color: var(--text-main); min-height: 100vh; }
+    
+    /* --- Navigation --- */
+    nav { background-color: var(--primary); color: var(--white); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+    .logo { font-size: 1.5rem; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; }
+    .nav-links { display: flex; gap: 1.5rem; }
+    .nav-links button { background: none; border: none; color: white; font-size: 1rem; cursor: pointer; opacity: 0.8; transition: opacity 0.2s; }
+    .nav-links button:hover, .nav-links button.active { opacity: 1; font-weight: bold; }
+
+    /* --- Layout & Views --- */
+    main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+    .view { display: none; animation: fadeIn 0.4s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* --- Buttons & Cards --- */
+    .btn { background-color: var(--primary); color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 6px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    .btn:hover { background-color: var(--primary-hover); }
+    .btn-dark { background-color: var(--text-main); }
+    .btn-dark:hover { background-color: #334155; }
+    .card { background: var(--white); padding: 1.5rem; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--border); }
+
+    /* --- Landing Page --- */
+    .hero { text-align: center; padding: 4rem 1rem; margin-bottom: 2rem; }
+    .hero h1 { font-size: 3rem; margin-bottom: 1rem; }
+    .hero h1 span { color: var(--primary); }
+    .hero p { font-size: 1.2rem; color: var(--text-muted); margin-bottom: 2rem; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; }
+    .feature-card { text-align: center; }
+    .feature-icon { font-size: 2rem; margin-bottom: 1rem; }
+
+    /* --- Find Parking (Grid & Panel) --- */
+    .parking-container { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; }
+    @media(max-width: 768px) { .parking-container { grid-template-columns: 1fr; } }
+    
+    .map-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .legend { display: flex; gap: 1rem; font-size: 0.9rem; font-weight: bold; }
+    .legend span { display: flex; align-items: center; gap: 0.4rem; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot.green { background: var(--available); }
+    .dot.red { background: var(--occupied); }
+    .dot.yellow { background: var(--reserved); }
+
+    .lot-grid { background: #1e293b; padding: 1.5rem; border-radius: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 1rem; }
+    .slot { height: 80px; border-radius: 8px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; font-weight: bold; font-size: 1.2rem; cursor: pointer; transition: transform 0.1s; position: relative; }
+    .slot:hover { transform: scale(1.05); }
+    .slot.available { background-color: var(--available); border-bottom: 4px solid #166534; }
+    .slot.occupied { background-color: var(--occupied); border-bottom: 4px solid #991b1b; opacity: 0.8; }
+    .slot.reserved { background-color: var(--reserved); border-bottom: 4px solid #a16207; color: var(--text-main); }
+    .slot.my-car { outline: 4px solid #93c5fd; outline-offset: 2px; }
+
+    .side-panel { display: flex; flex-direction: column; gap: 1rem; }
+    .slot-details { text-align: center; display: flex; flex-direction: column; justify-content: center; min-height: 200px; }
+    .slot-details h3 { font-size: 2rem; margin-bottom: 0.5rem; }
+    .slot-details p { color: var(--text-muted); margin-bottom: 1.5rem; text-transform: capitalize; }
+    
+    .find-car-widget { background: #eff6ff; border-color: #bfdbfe; }
+    .find-car-widget h3 { color: #1e3a8a; margin-bottom: 0.5rem; }
+    .find-car-widget button { background: none; border: none; color: var(--primary); text-decoration: underline; cursor: pointer; margin-top: 1rem; }
+
+    /* --- Dashboard --- */
+    .dashboard-header { margin-bottom: 1.5rem; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+    .stat-card p { color: var(--text-muted); font-size: 0.9rem; font-weight: bold; }
+    .stat-card h2 { font-size: 2.5rem; margin-top: 0.5rem; }
+
+    .dash-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    @media(max-width: 768px) { .dash-columns { grid-template-columns: 1fr; } }
+    
+    /* Pure CSS Chart */
+    .chart-container { height: 250px; display: flex; align-items: flex-end; gap: 10px; margin-top: 1rem; padding-bottom: 20px; border-bottom: 1px dashed var(--border); }
+    .bar-wrapper { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end;}
+    .bar { width: 100%; background-color: var(--primary); border-radius: 4px 4px 0 0; transition: height 0.3s; }
+    .bar-label { font-size: 0.8rem; color: var(--text-muted); }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; text-align: left; }
+    th, td { padding: 0.75rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-muted); font-weight: normal; font-size: 0.9rem; }
+    .badge { padding: 0.2rem 0.6rem; border-radius: 20px; font-size: 0.8rem; font-weight: bold; text-transform: capitalize; }
+    .badge.available { background: #dcfce7; color: #166534; }
+    .badge.occupied { background: #fee2e2; color: #991b1b; }
+    .badge.reserved { background: #fef08a; color: #854d0e; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <div class="logo" onclick="switchView('home')">🅿️ PARKO</div>
+    <div class="nav-links">
+      <button id="nav-home" class="active" onclick="switchView('home')">Home</button>
+      <button id="nav-find" onclick="switchView('find')">Find Parking</button>
+      <button id="nav-dashboard" onclick="switchView('dashboard')">Dashboard</button>
+    </div>
+  </nav>
+
+  <main>
+    <section id="view-home" class="view active">
+      <div class="card hero">
+        <h1>Parking <span>Made Simpler and Smarter.</span></h1>
+        <p>Find, reserve, and navigate to parking spots in real time. Say goodbye to driving in circles.</p>
+        <button class="btn" onclick="switchView('find')">Find Parking Now</button>
+      </div>
+      <div class="features">
+        <div class="card feature-card">
+          <div class="feature-icon">⏱️</div>
+          <h3>Real-time Availability</h3>
+          <p style="color:var(--text-muted); font-size:0.9rem; margin-top:0.5rem;">IoT sensors update slot status instantly.</p>
+        </div>
+        <div class="card feature-card">
+          <div class="feature-icon">📱</div>
+          <h3>Instant Reservation</h3>
+          <p style="color:var(--text-muted); font-size:0.9rem; margin-top:0.5rem;">Lock in your spot before you arrive.</p>
+        </div>
+        <div class="card feature-card">
+          <div class="feature-icon">🚗</div>
+          <h3>Find My Car</h3>
+          <p style="color:var(--text-muted); font-size:0.9rem; margin-top:0.5rem;">Never forget where you parked again.</p>
+        </div>
+        <div class="card feature-card">
+          <div class="feature-icon">📊</div>
+          <h3>Operator Analytics</h3>
+          <p style="color:var(--text-muted); font-size:0.9rem; margin-top:0.5rem;">Powerful insights for lot managers.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-find" class="view">
+      <div class="parking-container">
+        <div class="card">
+          <div class="map-header">
+            <h2>📍 City Center Lot</h2>
+            <div class="legend">
+              <span><div class="dot green"></div> Available</span>
+              <span><div class="dot red"></div> Occupied</span>
+              <span><div class="dot yellow"></div> Reserved</span>
+            </div>
+          </div>
+          <div class="lot-grid" id="slot-grid">
+            </div>
+        </div>
+
+        <div class="side-panel">
+          <div class="card slot-details" id="slot-details">
+            <p>Select a slot on the map to view details or reserve.</p>
+          </div>
+
+          <div class="card find-car-widget" id="find-car-widget" style="display: none;">
+            <h3>📍 Find My Car</h3>
+            <p>Your car is parked at: <strong id="parked-slot-id" style="font-size:1.2rem;">--</strong></p>
+            <button onclick="clearCarLocation()">Clear Location</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-dashboard" class="view">
+      <h2 class="dashboard-header">Operator Dashboard</h2>
+      
+      <div class="stats-grid">
+        <div class="card stat-card"><p>Total Slots</p><h2 id="stat-total" style="color:var(--primary)">20</h2></div>
+        <div class="card stat-card"><p>Available</p><h2 id="stat-available" style="color:var(--available)">--</h2></div>
+        <div class="card stat-card"><p>Occupied</p><h2 id="stat-occupied" style="color:var(--occupied)">--</h2></div>
+        <div class="card stat-card"><p>Reserved</p><h2 id="stat-reserved" style="color:var(--reserved)">--</h2></div>
+      </div>
+
+      <div class="dash-columns">
+        <div class="card">
+          <h3>Today's Utilization Trend</h3>
+          <div class="chart-container" id="css-chart">
+            </div>
+        </div>
+
+        <div class="card" style="height: 330px; overflow-y: auto;">
+          <h3>Live Slot Feeds <span style="font-size:0.7rem; background:#dcfce7; color:#166534; padding:2px 6px; border-radius:10px; margin-left:10px;">● Live</span></h3>
+          <table>
+            <thead><tr><th>Slot ID</th><th>Status</th><th>Last Update</th></tr></thead>
+            <tbody id="table-body">
+              </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* --- State Management --- */
+    const TOTAL_SLOTS = 20;
+    let slots = [];
+    let selectedSlotId = null;
+    let myCarLocation = null;
+
+    // Initialize Slots
+    function initSlots() {
+      for (let i = 1; i <= TOTAL_SLOTS; i++) {
+        slots.push({
+          id: `A${i}`,
+          status: Math.random() > 0.4 ? 'available' : 'occupied',
+          lastUpdated: new Date().toLocaleTimeString()
+        });
+      }
+    }
+
+    /* --- Navigation / Router --- */
+    function switchView(viewId) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.nav-links button').forEach(b => b.classList.remove('active'));
+      
+      document.getElementById(`view-${viewId}`).classList.add('active');
+      document.getElementById(`nav-${viewId}`).classList.add('active');
+      
+      // Clear selection when navigating
+      selectedSlotId = null; 
+      renderDetailsPanel();
+      renderGrid();
+    }
+
+    /* --- DOM Rendering --- */
+    function renderGrid() {
+      const grid = document.getElementById('slot-grid');
+      grid.innerHTML = ''; // Clear existing
+      
+      slots.forEach(slot => {
+        const div = document.createElement('div');
+        div.className = `slot ${slot.status} ${myCarLocation === slot.id ? 'my-car' : ''}`;
+        
+        // Add car icon if it's my car
+        div.innerHTML = slot.id + (myCarLocation === slot.id ? '<br><span style="font-size:0.8rem">🚗</span>' : '');
+        
+        div.onclick = () => selectSlot(slot.id);
+        grid.appendChild(div);
+      });
+    }
+
+    function renderDetailsPanel() {
+      const panel = document.getElementById('slot-details');
+      const slot = slots.find(s => s.id === selectedSlotId);
+
+      if (!slot) {
+        panel.innerHTML = '<p>Select a slot on the map to view details or reserve.</p>';
+        return;
+      }
+
+      let actionHtml = '';
+      if (slot.status === 'available') {
+        actionHtml = `<button class="btn w-full" onclick="reserveSlot('${slot.id}')">Reserve Slot (10s sim)</button>`;
+      } else if (slot.status === 'occupied') {
+        actionHtml = `<button class="btn btn-dark w-full" onclick="saveCarLocation('${slot.id}')">Save as My Car Location</button>`;
+      }
+
+      panel.innerHTML = `
+        <h3>Slot ${slot.id}</h3>
+        <p>Status: <strong style="color:var(--text-main)">${slot.status}</strong></p>
+        ${actionHtml}
+      `;
+    }
+
+    function renderDashboard() {
+      // Update Stats
+      const available = slots.filter(s => s.status === 'available').length;
+      const occupied = slots.filter(s => s.status === 'occupied').length;
+      const reserved = slots.filter(s => s.status === 'reserved').length;
+
+      document.getElementById('stat-available').innerText = available;
+      document.getElementById('stat-occupied').innerText = occupied;
+      document.getElementById('stat-reserved').innerText = reserved;
+
+      // Update Table
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = slots.map(slot => `
+        <tr>
+          <td><strong>${slot.id}</strong></td>
+          <td><span class="badge ${slot.status}">${slot.status}</span></td>
+          <td>${slot.lastUpdated}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Static dummy chart rendering
+    function renderChart() {
+      const chart = document.getElementById('css-chart');
+      const data = [
+        { time: '8AM', val: 20 }, { time: '10AM', val: 65 }, { time: '12PM', val: 95 },
+        { time: '2PM', val: 80 }, { time: '4PM', val: 40 }, { time: '6PM', val: 85 }
+      ];
+      
+      chart.innerHTML = data.map(d => `
+        <div class="bar-wrapper">
+          <div class="bar" style="height: ${d.val}%;"></div>
+          <span class="bar-label">${d.time}</span>
+        </div>
+      `).join('');
+    }
+
+    /* --- Interactions --- */
+    function selectSlot(id) {
+      selectedSlotId = id;
+      renderDetailsPanel();
+    }
+
+    function reserveSlot(id) {
+      const slotIndex = slots.findIndex(s => s.id === id);
+      if(slotIndex > -1) {
+        slots[slotIndex].status = 'reserved';
+        slots[slotIndex].lastUpdated = new Date().toLocaleTimeString();
+        
+        // Auto-release reservation after 10 seconds for prototype simulation
+        setTimeout(() => {
+          if(slots[slotIndex].status === 'reserved') {
+            slots[slotIndex].status = 'available';
+            slots[slotIndex].lastUpdated = new Date().toLocaleTimeString();
+            refreshUI();
+          }
+        }, 10000);
+
+        selectedSlotId = null; // deselect
+        refreshUI();
+      }
+    }
+
+    function saveCarLocation(id) {
+      myCarLocation = id;
+      document.getElementById('find-car-widget').style.display = 'block';
+      document.getElementById('parked-slot-id').innerText = id;
+      selectedSlotId = null; // deselect
+      refreshUI();
+    }
+
+    function clearCarLocation() {
+      myCarLocation = null;
+      document.getElementById('find-car-widget').style.display = 'none';
+      refreshUI();
+    }
+
+    /* --- Simulation & Lifecycle --- */
+    function refreshUI() {
+      renderGrid();
+      if(selectedSlotId) renderDetailsPanel();
+      renderDashboard();
+    }
+
+    function startIoTSimulation() {
+      // Simulate sensor updates every 4 seconds
+      setInterval(() => {
+        let changed = false;
+        slots.forEach(slot => {
+          // Skip reserved slots
+          if(slot.status === 'reserved') return;
+          
+          // 10% chance a slot changes state to simulate cars entering/leaving
+          if(Math.random() < 0.1) {
+            slot.status = slot.status === 'available' ? 'occupied' : 'available';
+            slot.lastUpdated = new Date().toLocaleTimeString();
+            changed = true;
+          }
+        });
+        
+        if(changed) refreshUI();
+      }, 4000);
+    }
+
+    // App Initialization
+    window.onload = () => {
+      initSlots();
+      renderChart();
+      refreshUI();
+      startIoTSimulation();
+    };
+  </script>
+</body>
+</html>
